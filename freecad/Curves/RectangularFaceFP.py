@@ -12,6 +12,7 @@ import FreeCADGui
 from freecad.Curves.BaseProxy import BaseFPOProxy, BaseFPOViewProxy
 # from freecad.Curves.lib import bspline_surface
 from freecad.Curves import ICONPATH
+from freecad.Curves.lib import geometry
 from freecad.Curves.lib.trimmed_surface import TrimmedSurface
 
 TOOL_ICON = os.path.join(ICONPATH, 'rectangular_face.svg')
@@ -22,6 +23,10 @@ class RectangularFaceFP(BaseFPOProxy):
         super().__init__(obj)
         obj.addProperty("App::PropertyLinkSub", "Face",
                         "Input", "Source face")
+        obj.addProperty("App::PropertyString", "Type",
+                        "Input", "Type of surface")
+        obj.addProperty("App::PropertyBool", "FullSurface",
+                        "Extend", "Full basis surface. Overrides U and V values. Only effective on none infinite surfaces")
         obj.addProperty("App::PropertyFloat", "UMin",
                         "Extend", "Extend value on the UMin side (percent of the parameter range)")
         obj.addProperty("App::PropertyFloat", "UMax",
@@ -31,7 +36,8 @@ class RectangularFaceFP(BaseFPOProxy):
         obj.addProperty("App::PropertyFloat", "VMax",
                         "Extend", "Extend value on the VMax side (percent of the parameter range)")
         obj.addProperty("App::PropertyBool", "BSpline",
-                        "BSpline", "Convert surface to BSpline")
+                        "Convert", "Convert surface to BSpline")
+        obj.setEditorMode("Type", 1)
         obj.UMin = 0.0
         obj.UMax = 0.0
         obj.VMin = 0.0
@@ -44,27 +50,30 @@ class RectangularFaceFP(BaseFPOProxy):
         if not hasattr(f, "Face1"):
             raise ValueError(
                 f"{obj.Label}: Face property is not pointing to a valid face")
-        ts = TrimmedSurface(f)
-        ts.extend(obj.UMin / 100,
-                  obj.UMax / 100,
-                  obj.VMin / 100,
-                  obj.VMax / 100,
-                  Relative=True)
-        if obj.BSpline:
-            s = ts.Surface.toBSpline()
-            obj.Shape = s.toShape()
+        obj.Type = f.Surface.TypeId.split(":")[-1]
+        if obj.FullSurface and not geometry.is_infinite(f.Surface):
+            s = f.Surface
         else:
-            obj.Shape = ts.Face
+            ts = TrimmedSurface(f)
+            ts.extend(obj.UMin / 100,
+                      obj.UMax / 100,
+                      obj.VMin / 100,
+                      obj.VMax / 100,
+                      Relative=True)
+            s = ts.Surface
+        if obj.BSpline:
+            s = s.toBSpline()
+        obj.Shape = s.toShape()
 
     def onChanged(self, obj, prop):
         if 'Restore' in obj.State:
             return
-        if prop in ["UMin", "UMax", "VMin", "VMax"]:
+        if prop in ["UMin", "UMax", "VMin", "VMax", "Face"]:
             obj.recompute()
         return False
 
     def onDocumentRestored(self, obj):
-        pass
+        obj.setEditorMode("Type", 1)
 
 
 class RectangularFaceVP(BaseFPOViewProxy):

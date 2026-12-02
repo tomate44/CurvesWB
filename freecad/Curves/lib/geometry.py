@@ -4,6 +4,22 @@ import Part
 from freecad.Curves.lib.precision import tol3d
 
 
+def is_infinite(geom):
+    """
+    Check if curve or surface has infinite bounds
+    Parameters :
+    geom : Curve or surface geometry
+    Returns:
+    True if curve or surface has infinite bounds
+    """
+    inf = 1e99
+    if hasattr(geom, "bounds"):  # Surface
+        bounds = geom.bounds()
+    else:
+        bounds = (geom.FirstParameter, geom.LastParameter)
+    return any([(abs(par) > inf) for par in bounds])
+
+
 def same_direction(c1, c2):
     """
     Check if the two curves THAT ARE VISUALLY IDENTICAL have the same direction
@@ -135,4 +151,3 @@ def planes_intersection(planes, tol=tol3d):
         # print(f"Found Center {center}")
         return Part.Line(center, center + axis)
     return axis
-
